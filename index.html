@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>AR Number Sequence — 15 Questions</title>
+<style>
+:root{--cyan:#5de4ff;--blue:#157cff;--gold:#ffd85c;--green:#47f0a4;--red:#ff6480}
+*{box-sizing:border-box}
+body{margin:0;background:#030814;color:#fff;font-family:"Noto Sans Thai",Tahoma,Arial,sans-serif;overflow:hidden}
+#camera{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:.34;z-index:0}
+#bg{position:fixed;inset:0;background:radial-gradient(circle at 50% 35%,rgba(15,84,140,.45),rgba(2,7,18,.92) 70%);z-index:1}
+#game{position:relative;z-index:2;height:100vh;min-height:650px}
+.top{position:absolute;top:10px;left:0;right:0;text-align:center}
+.logo{font-size:clamp(22px,4vw,44px);font-weight:900;letter-spacing:2px;color:var(--cyan);text-shadow:0 0 18px #00aaff}
+.sub{font-size:14px;color:#c8f6ff}
+.hud{position:absolute;top:75px;left:50%;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:95%}
+.badge{background:rgba(4,17,36,.88);border:1px solid #2bbce9;border-radius:999px;padding:7px 15px}
+#question{position:absolute;top:125px;left:50%;transform:translateX(-50%);width:min(900px,92%);padding:16px 20px;background:rgba(248,252,255,.95);color:#081321;border:3px solid var(--cyan);border-radius:18px;text-align:center;font-size:clamp(22px,4vw,42px);font-weight:900;box-shadow:0 0 28px #00b7ff55}
+#target{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:min(230px,35vw);height:min(110px,18vw);min-width:170px;min-height:85px;border:3px dashed var(--gold);border-radius:22px;background:rgba(255,216,92,.08);display:grid;place-items:center;color:#ffe98a;font-weight:800;font-size:18px;box-shadow:0 0 25px #ffd85c33}
+#target.ready{background:rgba(71,240,164,.16);border-color:var(--green);box-shadow:0 0 30px #47f0a466}
+#choices{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);width:min(900px,94%);display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.choice{height:74px;border:2px solid #51cfff;border-radius:17px;background:rgba(7,35,65,.9);color:white;font-size:clamp(18px,2.7vw,30px);font-weight:900;cursor:pointer;box-shadow:0 0 17px #00aaff30;touch-action:none}
+.choice.hover{border-color:var(--gold);box-shadow:0 0 30px #ffd85c99;transform:scale(1.03)}
+.choice.picked{border-color:#fff;box-shadow:0 0 35px #fff8;opacity:.4}
+.choice.correct{background:#0b6a48;border-color:var(--green)}
+.choice.wrong{background:#70263b;border-color:var(--red)}
+#hand{position:fixed;z-index:8;width:42px;height:42px;border:3px solid var(--gold);border-radius:50%;box-shadow:0 0 25px var(--gold);pointer-events:none;display:none}
+#floating{position:fixed;z-index:9;display:none;pointer-events:none;padding:9px 15px;border-radius:14px;background:rgba(4,12,25,.9);border:1px solid var(--cyan);font-weight:800}
+#status{position:absolute;bottom:17px;left:50%;transform:translateX(-50%);z-index:7;background:rgba(0,0,0,.78);padding:8px 18px;border-radius:999px;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+#start,#finish{position:fixed;inset:0;z-index:20;background:rgba(1,5,13,.96);display:grid;place-items:center}
+.panel{width:min(680px,92%);padding:32px;text-align:center;border:1px solid var(--cyan);border-radius:25px;background:linear-gradient(145deg,#0a1d34,#06101e);box-shadow:0 0 45px #009dff44}
+button.main{border:2px solid var(--cyan);background:#0b3d61;color:#fff;border-radius:15px;padding:13px 25px;font-size:20px;font-weight:900;cursor:pointer}
+.hidden{display:none!important}
+.tip{color:#cdefff;line-height:1.7}
+@media(max-width:600px){
+ #question{top:115px}
+ #target{top:52%}
+ #choices{bottom:55px;gap:9px}
+ .choice{height:65px}
+ #status{font-size:12px}
+}
+</style>
+</head>
+<body>
+<video id="camera" autoplay playsinline muted></video><div id="bg"></div>
+<div id="game">
+ <div class="top"><div class="logo">AR NUMBER SEQUENCE</div><div class="sub">เกมอนุกรมตัวเลข • 15 ข้อ</div></div>
+ <div class="hud">
+   <div class="badge">ข้อ <b id="qn">1</b>/15</div>
+   <div class="badge">คะแนน <b id="score">0</b></div>
+   <div class="badge">✋ Pinch เพื่อหยิบ → วางในช่องคำตอบ</div>
+ </div>
+ <div id="question"></div>
+ <div id="target">วางคำตอบที่นี่</div>
+ <div id="choices"></div>
+ <div id="hand"></div><div id="floating">หยิบอยู่</div>
+ <div id="status">พร้อมเล่น</div>
+</div>
+
+<div id="start"><div class="panel">
+ <h1>🎮 AR Number Sequence</h1>
+ <p class="tip">เกมจะเปิดกล้องและตรวจจับมือของผู้เล่น<br>
+ ชี้นิ้วไปที่ตัวเลือก → <b>จีบนิ้วโป้งกับนิ้วชี้</b>เพื่อหยิบ → ลากไปที่ช่องกลาง → <b>ปล่อยนิ้ว</b>เพื่อส่งคำตอบ</p>
+ <button class="main" id="startBtn">📷 เปิดกล้องและเริ่มเกม</button>
+ <p><small>ต้องเปิดผ่าน HTTPS หรือ localhost เพื่อให้เบราว์เซอร์อนุญาตกล้อง</small></p>
+</div></div>
+
+<div id="finish" class="hidden"><div class="panel">
+ <h1>🏆 จบเกม!</h1><div id="final" style="font-size:30px;font-weight:900"></div>
+ <p id="rank"></p><button class="main" onclick="location.reload()">เล่นอีกครั้ง</button>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script>
+const data=[
+ {q:"0   7   28   91   ?",a:["182","189","280","364"],c:2},
+ {q:"2   3   3   6   5   9   ?   12   11   15   13",a:["7","8","10","14"],c:0},
+ {q:"5   8   12   18   24   30   ?",a:["32","34","36","38"],c:2},
+ {q:"1   1   5   9   9   A   13   49   B   81   21",a:["A=25, B=17","A=27, B=19","A=25, B=19","A=27, B=17"],c:0},
+ {q:"7 มกราคม   8 กุมภาพันธ์   10 เมษายน   13 กรกฎาคม   ?",a:["15 กันยายน","17 ตุลาคม","17 พฤศจิกายน","19 ธันวาคม"],c:2},
+ {q:"ลำดับ p,q,r,2,3,5,8,13 โดยพจน์หลังเกิดจากผลรวมของสองพจน์ก่อนหน้า จงหาค่า p",a:["-1","0","1","2"],c:1},
+ {q:"55   256   ?   10,508   84,009",a:["1,256","1,507","2,507","2,808"],c:1},
+ {q:"1   2   3   6   11   20   ?",a:["31","37","41","45"],c:1},
+ {q:"24   8   12   16   6   24   3   ?",a:["24","28","30","32"],c:3},
+ {q:"D/2   E/3   ?/5   K/?   O/12",a:["G และ 6","G และ 8","H และ 6","H และ 8"],c:1},
+ {q:"2   4   8   16   32   ?",a:["48","56","64","72"],c:2},
+ {q:"3   9   27   81   ?",a:["162","243","256","324"],c:1},
+ {q:"1   4   9   16   25   ?",a:["30","33","36","49"],c:2},
+ {q:"2   6   12   20   30   ?",a:["38","40","42","48"],c:2},
+ {q:"100   95   85   70   ?",a:["55","60","50","45"],c:2}
+];
+let idx=0,score=0,holding=-1,pinch=false,locked=false;
+const $=id=>document.getElementById(id);
+function draw(){
+ $("qn").textContent=idx+1;$("score").textContent=score;$("question").textContent=data[idx].q;
+ $("target").textContent="วางคำตอบที่นี่";$("target").classList.remove("ready");holding=-1;pinch=false;locked=false;
+ $("choices").innerHTML="";
+ data[idx].a.forEach((v,k)=>{
+   const b=document.createElement("button");b.className="choice";b.dataset.k=k;b.textContent=String.fromCharCode(65+k)+". "+v;
+   b.onclick=()=>{if(!locked) answer(k)}; // fallback mouse/touch
+   $("choices").appendChild(b);
+ });
+ $("status").textContent="เลื่อนนิ้วชี้ไปยังคำตอบ แล้วจีบนิ้วเพื่อหยิบ";
+}
+function answer(k){
+ if(locked)return;locked=true;
+ const all=[...document.querySelectorAll(".choice")];
+ all[data[idx].c].classList.add("correct");
+ if(k===data[idx].c){score++;$("status").textContent="✅ ถูกต้อง!";}else{$("status").textContent="❌ ยังไม่ถูก — คำตอบคือ "+data[idx].a[data[idx].c];all[k].classList.add("wrong")}
+ setTimeout(()=>{idx++;if(idx<data.length)draw();else end()},1300);
+}
+function end(){
+ $("finish").classList.remove("hidden");$("final").textContent=`คะแนน ${score} / ${data.length}`;
+ $("rank").textContent=score===15?"ระดับ: ⭐⭐⭐ เซียนอนุกรม":score>=12?"ระดับ: ⭐⭐ เก่งมาก":score>=8?"ระดับ: ⭐ ผ่านดี":"ระดับ: ลองอีกครั้งเพื่อทำคะแนนให้สูงขึ้น";
+}
+async function start(){
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
+  $("camera").srcObject=stream;$("start").classList.add("hidden");draw();startHands();
+ }catch(e){alert("เปิดกล้องไม่ได้ กรุณาอนุญาต Camera และเปิดเกมผ่าน HTTPS หรือ localhost")}
+}
+$("startBtn").onclick=start;
+
+function startHands(){
+ const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+ hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.62,minTrackingConfidence:.62});
+ hands.onResults(r=>{
+  if(!r.multiHandLandmarks?.length){$("hand").style.display="none";return}
+  const lm=r.multiHandLandmarks[0], p=lm[8], t=lm[4];
+  const x=(1-p.x)*innerWidth,y=p.y*innerHeight;
+  $("hand").style.display="block";$("hand").style.left=(x-21)+"px";$("hand").style.top=(y-21)+"px";
+  const dist=Math.hypot(t.x-p.x,t.y-p.y), isPinch=dist<.055;
+  const under=document.elementFromPoint(x,y);
+  if(holding<0 && isPinch && under?.classList.contains("choice") && !locked){
+    holding=+under.dataset.k;under.classList.add("picked");$("floating").style.display="block";
+  }
+  if(holding>=0){
+    $("floating").style.left=(x+25)+"px";$("floating").style.top=(y-20)+"px";
+    const tr=$("target").getBoundingClientRect();
+    const inside=x>tr.left&&x<tr.right&&y>tr.top&&y<tr.bottom;
+    $("target").classList.toggle("ready",inside);
+    if(!isPinch){
+      const k=holding;holding=-1;$("floating").style.display="none";
+      $("target").classList.remove("ready");
+      document.querySelectorAll(".choice").forEach(b=>b.classList.remove("picked"));
+      if(inside) answer(k); else $("status").textContent="ยังไม่ได้วางในช่องกลาง ลองหยิบใหม่";
+    }
+  }else{
+    document.querySelectorAll(".choice").forEach(b=>b.classList.remove("hover"));
+    if(under?.classList.contains("choice")&&!locked)under.classList.add("hover");
+  }
+ });
+ const cam=new Camera($("camera"),{onFrame:async()=>await hands.send({image:$("camera")}),width:1280,height:720});
+ cam.start();
+}
+</script>
+</body>
+</html>
